@@ -12,7 +12,7 @@
   <link rel="apple-touch-icon" href="icons/icon-192.png">
   <link rel="stylesheet" href="css/colors.css?v=20260524b">
   <link rel="stylesheet" href="css/main.css?v=20260524b">
-  <link rel="stylesheet" href="css/components.css?v=20260524d">
+  <link rel="stylesheet" href="css/components.css?v=20260823a">
   <title>Calorie Counter</title>
 </head>
 <body>
@@ -72,10 +72,37 @@
       <div class="forecast" id="forecastCalories"></div>
     </div>
 
+    <!-- Manual mode: intake vs available bars (only shown in manual display mode) -->
+    <div id="manualBars" class="manual-bars" style="display:none">
+      <div class="manual-bar-row">
+        <div class="manual-bar-head">
+          <span class="manual-bar-name">Intake</span>
+          <span class="manual-bar-val" id="manualIntakeVal">0</span>
+        </div>
+        <div class="manual-bar-track">
+          <div class="manual-bar-fill manual-fill-intake" id="manualIntakeFill"></div>
+        </div>
+      </div>
+      <div class="manual-bar-row">
+        <div class="manual-bar-head">
+          <span class="manual-bar-name">Available</span>
+          <span class="manual-bar-val" id="manualAvailableVal">0</span>
+        </div>
+        <div class="manual-bar-track">
+          <div class="manual-bar-fill manual-fill-resting" id="manualRestingFill"></div>
+          <div class="manual-bar-fill manual-fill-activity" id="manualActivityFill"></div>
+        </div>
+        <div class="manual-bar-legend">
+          <span><i class="manual-swatch manual-fill-resting"></i>Resting <b id="manualRestingLabel">0</b></span>
+          <span><i class="manual-swatch manual-fill-activity"></i>Activity <b id="manualActivityLabel">0</b></span>
+        </div>
+      </div>
+    </div>
+
     <div class="stats-row">
       <div class="stat">
         <div class="stat-value" id="burnedStat">0</div>
-        <div class="stat-label">Burned now</div>
+        <div class="stat-label" id="burnedStatLabel">Burned now</div>
       </div>
       <div class="stat">
         <div class="stat-value" id="eatenStat">0</div>
@@ -319,10 +346,15 @@
         </label>
 
         <div class="profile-section-label">Display</div>
-        <label class="profile-toggle">
-          <input type="checkbox" id="profileCountdown">
-          <span>Until midnight mode (show full day remaining)</span>
-        </label>
+        <select id="profileDisplayMode" class="modal-select" style="width:100%;padding:16px;border:2px solid var(--border-subtle);border-radius:12px;background:var(--bg-input);color:var(--text-primary);font-size:16px;margin-bottom:12px">
+          <option value="live">Live burn — available right now</option>
+          <option value="countdown">Until midnight — full day remaining</option>
+          <option value="manual">Manual — resting + activity</option>
+        </select>
+        <div class="profile-field" id="restingCaloriesField" style="display:none">
+          <label class="profile-label">Resting calories / day</label>
+          <input type="number" id="profileRestingCalories" inputmode="numeric" placeholder="e.g. 1600">
+        </div>
         <div class="modal-actions">
           <button class="modal-btn modal-btn-cancel" id="profileCancel">Cancel</button>
           <button class="modal-btn modal-btn-add" id="profileSave">Save</button>
@@ -592,6 +624,16 @@
         else liveTotals.exercise += e.cal;
       });
 
+      // Determine active display mode: live / countdown / manual
+      var displayMode = (userProfile && (userProfile.display_mode || (userProfile.countdown_mode ? 'countdown' : 'live'))) || 'live';
+      var isManual = displayMode === 'manual';
+      document.getElementById('manualBars').style.display = isManual ? 'block' : 'none';
+      document.body.classList.toggle('manual-mode', isManual);
+
+      if (isManual) {
+        renderManualDay();
+      } else {
+
       var totalBurned;
       var forecastBurn;
       if (livePeriod === 'day') {
@@ -713,6 +755,8 @@
       document.getElementById('burnedStat').textContent = Math.round(totalBurned);
       document.getElementById('eatenStat').textContent = liveTotals.eaten;
       document.getElementById('exerciseStat').textContent = liveTotals.exercise;
+      document.getElementById('burnedStatLabel').textContent = 'Burned now';
+      } // end non-manual branch
 
       var userLabel = document.getElementById('currentUserLabel');
       if (userLabel) userLabel.textContent = getCurrentUser() || 'No user';
@@ -733,13 +777,69 @@
       }
     }
 
+    // Mode 3: manual (resting + activity). Day-only. Activity = exercise entries.
+    function renderManualDay() {
+      var resting = (userProfile && userProfile.resting_calories) || 0;
+      var eaten = 0, activity = 0;
+      entries.forEach(function(e) {
+        if (e.type === 'food') eaten += e.cal;
+        else activity += e.cal;
+      });
+      var available = resting + activity;
+      var left = available - eaten;
+
+      // Headline: calories left = available - intake
+      var el = document.getElementById('availableCalories');
+      el.textContent = Math.round(left);
+      el.className = 'available-calories ' + (left < 0 ? 'color-red' : 'color-green');
+
+      var labelEl = document.querySelector('.header .available-label');
+      if (labelEl) labelEl.textContent = 'Calories Left Today';
+
+      var kgEl = document.getElementById('availableKg');
+      if (kgEl) { kgEl.textContent = ''; kgEl.style.opacity = '0'; }
+
+      var forecastEl = document.getElementById('forecastCalories');
+      if (forecastEl) forecastEl.textContent = 'resting ' + resting + ' + activity ' + activity + ' = ' + available + ' available';
+
+      // Mode bar
+      var modeBar = document.getElementById('modeBar');
+      if (modeBar) {
+        modeBar.className = 'mode-bar mode-manual';
+        modeBar.textContent = 'Manual — Rest + Activity';
+        document.body.classList.remove('maintain-mode');
+        document.body.classList.add('has-mode-bar');
+      }
+
+      // Two bars on a shared scale so intake and available are comparable
+      var scale = Math.max(available, eaten, 1);
+      var pct = function(v) { return (Math.min(v, scale) / scale * 100) + '%'; };
+      var intakeFill = document.getElementById('manualIntakeFill');
+      intakeFill.style.width = pct(eaten);
+      intakeFill.classList.toggle('over', eaten > available);
+      document.getElementById('manualRestingFill').style.width = pct(resting);
+      document.getElementById('manualActivityFill').style.width = pct(activity);
+      document.getElementById('manualIntakeVal').textContent = eaten;
+      document.getElementById('manualAvailableVal').textContent = available;
+      document.getElementById('manualRestingLabel').textContent = resting;
+      document.getElementById('manualActivityLabel').textContent = activity;
+
+      // Stats row (repurposed for manual mode)
+      document.getElementById('burnedStat').textContent = resting;
+      document.getElementById('burnedStatLabel').textContent = 'Resting';
+      document.getElementById('eatenStat').textContent = eaten;
+      document.getElementById('exerciseStat').textContent = activity;
+    }
+
     function updateMealReminder() {
       var el = document.getElementById('mealReminder');
       if (!el) return;
 
-      // Only show on today in day mode, and only for maintenance (no weight loss goal)
+      // Only show on today in day mode, and only for maintenance (no weight loss goal).
+      // Not relevant in manual mode (no live burn to project toward midnight).
       var weeklyGoal = (userProfile && userProfile.weekly_kg_goal) || 0;
-      if (livePeriod !== 'day' || weeklyGoal > 0) {
+      var manualMode = userProfile && (userProfile.display_mode === 'manual');
+      if (livePeriod !== 'day' || weeklyGoal > 0 || manualMode) {
         el.style.display = 'none';
         return;
       }
@@ -1271,13 +1371,21 @@
       }
       document.getElementById('profileHealthiness').checked = !!profile.track_healthiness;
       document.getElementById('profileTraining').checked = !!profile.track_training;
-      document.getElementById('profileCountdown').checked = !!profile.countdown_mode;
+      var displayMode = profile.display_mode || (profile.countdown_mode ? 'countdown' : 'live');
+      document.getElementById('profileDisplayMode').value = displayMode;
+      document.getElementById('profileRestingCalories').value = profile.resting_calories || '';
+      updateRestingFieldVisibility();
       document.getElementById('profileWeeklyGoal').value = profile.weekly_kg_goal || '';
       document.getElementById('profileHealthyGoal').value = profile.healthy_goal_pct || '';
       document.getElementById('profileJunkLimit').value = profile.junk_limit_pct || '';
       document.getElementById('healthGoalsRow').style.display = profile.track_healthiness ? 'flex' : 'none';
       updateBurnDisplay();
       document.getElementById('profileOverlay').classList.add('active');
+    }
+
+    function updateRestingFieldVisibility() {
+      var mode = document.getElementById('profileDisplayMode').value;
+      document.getElementById('restingCaloriesField').style.display = mode === 'manual' ? 'block' : 'none';
     }
 
     function updateBurnDisplay() {
@@ -1316,14 +1424,21 @@
         pin: getUserProfile() ? (getUserProfile().pin || '') : '',
         track_healthiness: document.getElementById('profileHealthiness').checked,
         track_training: document.getElementById('profileTraining').checked,
-        countdown_mode: document.getElementById('profileCountdown').checked,
+        display_mode: document.getElementById('profileDisplayMode').value,
+        resting_calories: parseInt(document.getElementById('profileRestingCalories').value) || 0,
+        countdown_mode: document.getElementById('profileDisplayMode').value === 'countdown',
         weekly_kg_goal: parseFloat(document.getElementById('profileWeeklyGoal').value) || 0,
         healthy_goal_pct: parseInt(document.getElementById('profileHealthyGoal').value) || 0,
         junk_limit_pct: parseInt(document.getElementById('profileJunkLimit').value) || 0,
       };
       userProfile = await apiSaveUser(userId, profile);
       document.getElementById('profileOverlay').classList.remove('active');
-      refresh();
+      // Manual mode is day-only — reset the live period so tabs/state stay consistent
+      if (profile.display_mode === 'manual' && livePeriod !== 'day') {
+        setLivePeriod('day');
+      } else {
+        refresh();
+      }
     }
 
     // --- History ---
@@ -2002,6 +2117,7 @@
         document.getElementById('profileHealthiness').addEventListener('change', function() {
           document.getElementById('healthGoalsRow').style.display = this.checked ? 'flex' : 'none';
         });
+        document.getElementById('profileDisplayMode').addEventListener('change', updateRestingFieldVisibility);
 
         // Live period tabs
         document.querySelectorAll('#livePeriodTabs .period-tab').forEach(function(tab) {

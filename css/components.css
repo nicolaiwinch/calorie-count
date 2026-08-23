@@ -262,6 +262,89 @@ select.user-picker-input {
   color: #1a1a2e;
 }
 
+.mode-bar.mode-manual {
+  display: block;
+  background: linear-gradient(135deg, #4ecdc4, #3a8f89);
+  color: #1a1a2e;
+}
+
+/* Mode 3: manual (resting + activity) bars */
+.manual-bars {
+  padding: 4px 16px 8px;
+}
+
+.manual-bar-row {
+  margin-bottom: 14px;
+}
+
+.manual-bar-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  margin-bottom: 4px;
+}
+
+.manual-bar-name {
+  font-size: 12px;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+  color: var(--text-muted);
+}
+
+.manual-bar-val {
+  font-size: 18px;
+  font-weight: 300;
+  color: var(--text-primary);
+}
+
+.manual-bar-track {
+  height: 22px;
+  border-radius: 6px;
+  background: var(--bg-input);
+  overflow: hidden;
+  white-space: nowrap;
+  font-size: 0;
+}
+
+.manual-bar-fill {
+  display: inline-block;
+  height: 100%;
+  vertical-align: top;
+  transition: width 0.3s ease;
+}
+
+.manual-fill-intake { background: var(--color-yellow); }
+.manual-fill-intake.over { background: var(--color-red); }
+.manual-fill-resting { background: var(--color-green); }
+.manual-fill-activity { background: #a6ede7; }
+
+.manual-bar-legend {
+  display: flex;
+  gap: 16px;
+  margin-top: 6px;
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
+.manual-bar-legend b {
+  color: var(--text-primary);
+  font-weight: 500;
+}
+
+.manual-swatch {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 2px;
+  margin-right: 5px;
+  vertical-align: middle;
+}
+
+/* Manual mode is day-only — hide the live period tabs */
+body.manual-mode .live-period-tabs-container {
+  display: none !important;
+}
+
 /* Maintain weight background shift */
 body.maintain-mode {
   background: #251518;

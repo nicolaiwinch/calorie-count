@@ -41,6 +41,8 @@ class UserProfile(BaseModel):
     junk_limit_pct: int = 0       # max % for junk food (0 = no limit)
     track_training: bool = False
     countdown_mode: bool = False
+    display_mode: str = "live"    # "live", "countdown", or "manual"
+    resting_calories: int = 0     # manual mode: fixed resting burn per day
 
 
 def calculate_daily_burn(profile: dict) -> int:

@@ -43,6 +43,7 @@ class UserProfile(BaseModel):
     countdown_mode: bool = False
     display_mode: str = "live"    # "live", "countdown", or "manual"
     resting_calories: int = 0     # manual mode: fixed resting burn per day
+    bar_scale_max: int = 3000     # manual mode: kcal at which the bars reach full width
 
 
 def calculate_daily_burn(profile: dict) -> int:

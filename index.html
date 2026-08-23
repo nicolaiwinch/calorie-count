@@ -355,6 +355,10 @@
           <label class="profile-label">Resting calories / day</label>
           <input type="number" id="profileRestingCalories" inputmode="numeric" placeholder="e.g. 1600">
         </div>
+        <div class="profile-field" id="barScaleField" style="display:none">
+          <label class="profile-label">Bar scale max (kcal)</label>
+          <input type="number" id="profileBarScaleMax" inputmode="numeric" placeholder="3000">
+        </div>
         <div class="modal-actions">
           <button class="modal-btn modal-btn-cancel" id="profileCancel">Cancel</button>
           <button class="modal-btn modal-btn-add" id="profileSave">Save</button>
@@ -811,14 +815,18 @@
         document.body.classList.add('has-mode-bar');
       }
 
-      // Two bars on a shared scale so intake and available are comparable
-      var scale = Math.max(available, eaten, 1);
-      var pct = function(v) { return (Math.min(v, scale) / scale * 100) + '%'; };
+      // Two bars on a fixed profile scale so intake and available are directly comparable
+      var scale = (userProfile && userProfile.bar_scale_max) || 3000;
+      if (scale <= 0) scale = 3000;
+      var pct = function(v) { return (Math.min(Math.max(v, 0), scale) / scale * 100) + '%'; };
       var intakeFill = document.getElementById('manualIntakeFill');
       intakeFill.style.width = pct(eaten);
       intakeFill.classList.toggle('over', eaten > available);
-      document.getElementById('manualRestingFill').style.width = pct(resting);
-      document.getElementById('manualActivityFill').style.width = pct(activity);
+      // Stack resting + activity, clamped so the combined bar never exceeds the scale
+      var restingW = Math.min(resting, scale);
+      var activityW = Math.min(activity, Math.max(scale - resting, 0));
+      document.getElementById('manualRestingFill').style.width = (restingW / scale * 100) + '%';
+      document.getElementById('manualActivityFill').style.width = (activityW / scale * 100) + '%';
       document.getElementById('manualIntakeVal').textContent = eaten;
       document.getElementById('manualAvailableVal').textContent = available;
       document.getElementById('manualRestingLabel').textContent = resting;
@@ -1374,6 +1382,7 @@
       var displayMode = profile.display_mode || (profile.countdown_mode ? 'countdown' : 'live');
       document.getElementById('profileDisplayMode').value = displayMode;
       document.getElementById('profileRestingCalories').value = profile.resting_calories || '';
+      document.getElementById('profileBarScaleMax').value = profile.bar_scale_max || '';
       updateRestingFieldVisibility();
       document.getElementById('profileWeeklyGoal').value = profile.weekly_kg_goal || '';
       document.getElementById('profileHealthyGoal').value = profile.healthy_goal_pct || '';
@@ -1385,7 +1394,9 @@
 
     function updateRestingFieldVisibility() {
       var mode = document.getElementById('profileDisplayMode').value;
-      document.getElementById('restingCaloriesField').style.display = mode === 'manual' ? 'block' : 'none';
+      var show = mode === 'manual' ? 'block' : 'none';
+      document.getElementById('restingCaloriesField').style.display = show;
+      document.getElementById('barScaleField').style.display = show;
     }
 
     function updateBurnDisplay() {
@@ -1426,6 +1437,7 @@
         track_training: document.getElementById('profileTraining').checked,
         display_mode: document.getElementById('profileDisplayMode').value,
         resting_calories: parseInt(document.getElementById('profileRestingCalories').value) || 0,
+        bar_scale_max: parseInt(document.getElementById('profileBarScaleMax').value) || 3000,
         countdown_mode: document.getElementById('profileDisplayMode').value === 'countdown',
         weekly_kg_goal: parseFloat(document.getElementById('profileWeeklyGoal').value) || 0,
         healthy_goal_pct: parseInt(document.getElementById('profileHealthyGoal').value) || 0,

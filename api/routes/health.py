@@ -20,9 +20,9 @@ router = APIRouter(prefix="/api/health", tags=["health"])
 
 
 class HealthIn(BaseModel):
-    date: str        # YYYY-MM-DD (the device's local day)
-    resting: int     # resting / basal energy for the day (kcal)
-    active: int      # active energy for the day (kcal)
+    date: str          # YYYY-MM-DD (the device's local day)
+    resting: float     # resting / basal energy for the day (kcal) — rounded on save
+    active: float      # active energy for the day (kcal) — rounded on save
 
 
 @router.get("/{user_id}/{day}")
@@ -42,5 +42,7 @@ def save_health(user_id: str, sample: HealthIn, x_pin: str | None = Header(defau
         raise HTTPException(status_code=401, detail="Invalid or missing PIN")
 
     data = sample.model_dump()
+    data["resting"] = round(data["resting"])
+    data["active"] = round(data["active"])
     data["updated"] = datetime.now(timezone.utc).isoformat()
     return STORAGE.save_health(user_id, sample.date, data)

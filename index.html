@@ -255,6 +255,8 @@
       <div style="display:flex;justify-content:center;align-items:center;gap:12px;padding:8px 16px 0">
         <div class="history-period-tabs" id="weightPeriodTabs">
           <button class="period-tab active" data-period="all">All</button>
+          <button class="period-tab" data-period="30d">30d</button>
+          <button class="period-tab" data-period="90d">90d</button>
           <button class="period-tab" data-period="month" id="weightMonthTab">Month</button>
         </div>
         <div id="weightMonthNav" style="display:none;align-items:center;gap:8px">
@@ -1881,6 +1883,12 @@
         periodStart = new Date(m.getFullYear(), m.getMonth(), 1);
         periodEnd = new Date(m.getFullYear(), m.getMonth() + 1, 0); // last day of month
         if (periodEnd > today) periodEnd = today;
+      } else if (weightChartPeriod === '30d' || weightChartPeriod === '90d') {
+        // Rolling window ending today
+        var days = weightChartPeriod === '30d' ? 30 : 90;
+        periodStart = new Date(today);
+        periodStart.setDate(periodStart.getDate() - days);
+        periodEnd = today;
       } else {
         // all time: span from first to last entry
         periodStart = weightEntries.length > 0 ? parseLocalDate(weightEntries[0].date) : today;

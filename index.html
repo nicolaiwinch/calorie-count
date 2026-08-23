@@ -498,9 +498,17 @@
     function apiDeleteWeight(userId, day) {
       return apiRequest('/api/weight/' + userId + '/' + day, { method: 'DELETE' });
     }
+    async function apiGetHealth(userId, day) {
+      try {
+        var data = await apiRequest('/api/health/' + userId + '/' + day);
+        if (data && (typeof data.resting === 'number' || typeof data.active === 'number')) return data;
+        return null;
+      } catch (e) { return null; }
+    }
 
     // ===== state =====
     var entries = [];
+    var todayHealth = null; // today's Apple Health sync (resting/active), or null
     var currentUser = localStorage.getItem('current_user') || null;
     var userProfile = null;
 
@@ -578,7 +586,7 @@
     var reminder16Dismissed = false; // dismissed when food > 200 cal added after 16:00
 
     async function loadLiveEntries() {
-      if (!currentUser) { entries = []; liveEntries = []; return; }
+      if (!currentUser) { entries = []; liveEntries = []; todayHealth = null; return; }
       try {
         entries = await apiGetEntries(currentUser, getDayKey());
       } catch(e) { entries = []; }
@@ -591,6 +599,10 @@
           liveEntries = await apiGetEntriesRange(currentUser, range.start, range.end);
         } catch(e) { liveEntries = entries; }
       }
+
+      // Manual mode: pull today's Apple Health sync (resting + active energy)
+      var dm = userProfile && (userProfile.display_mode || (userProfile.countdown_mode ? 'countdown' : 'live'));
+      todayHealth = dm === 'manual' ? await apiGetHealth(currentUser, getDayKey()) : null;
     }
 
     function setLivePeriod(period) {
@@ -791,12 +803,17 @@
 
     // Mode 3: manual (resting + activity). Day-only. Activity = exercise entries.
     function renderManualDay() {
-      var resting = (userProfile && userProfile.resting_calories) || 0;
-      var eaten = 0, activity = 0;
+      var synced = todayHealth;
+      var eaten = 0, loggedActivity = 0;
       entries.forEach(function(e) {
         if (e.type === 'food') eaten += e.cal;
-        else activity += e.cal;
+        else loggedActivity += e.cal;
       });
+      // Prefer Apple Health sync when present; otherwise fall back to manual values.
+      // (Health's active energy already covers workouts, so we don't add logged
+      // exercise on top when synced — that would double-count.)
+      var resting = synced ? (synced.resting || 0) : ((userProfile && userProfile.resting_calories) || 0);
+      var activity = synced ? (synced.active || 0) : loggedActivity;
       var available = resting + activity;
       var left = available - eaten;
 
@@ -812,7 +829,15 @@
       if (kgEl) { kgEl.textContent = ''; kgEl.style.opacity = '0'; }
 
       var forecastEl = document.getElementById('forecastCalories');
-      if (forecastEl) forecastEl.textContent = 'resting ' + resting + ' + activity ' + activity + ' = ' + available + ' available';
+      if (forecastEl) {
+        var forecastText = 'resting ' + resting + ' + activity ' + activity + ' = ' + available + ' available';
+        if (synced) {
+          var upd = synced.updated ? new Date(synced.updated) : null;
+          var t = upd && !isNaN(upd.getTime()) ? ' ' + upd.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '';
+          forecastText += '  ·  via Health' + t;
+        }
+        forecastEl.textContent = forecastText;
+      }
 
       // Mode bar
       var modeBar = document.getElementById('modeBar');

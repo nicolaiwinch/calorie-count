@@ -94,7 +94,7 @@ class JsonStorage(StorageBackend):
             return []
         dates = []
         for f in user_dir.glob("*.json"):
-            if f.stem in ("confirmed", "weight"):
+            if f.stem in ("confirmed", "weight", "health"):
                 continue
             entries = self._read_json(f)
             if entries:
@@ -108,7 +108,7 @@ class JsonStorage(StorageBackend):
             return []
         all_entries = []
         for f in user_dir.glob("*.json"):
-            if f.stem in ("confirmed", "weight"):
+            if f.stem in ("confirmed", "weight", "health"):
                 continue
             try:
                 file_date = date.fromisoformat(f.stem)
@@ -185,3 +185,23 @@ class JsonStorage(StorageBackend):
             return False
         self._write_json(path, filtered)
         return True
+
+    # --- Health (Apple Health sync) ---
+
+    def _health_file(self, user_id: str) -> Path:
+        return self._user_dir(user_id) / "health.json"
+
+    def get_health(self, user_id: str, day: str) -> dict | None:
+        data = self._read_json(self._health_file(user_id))
+        if not isinstance(data, dict):
+            return None
+        return data.get(day)
+
+    def save_health(self, user_id: str, day: str, sample: dict) -> dict:
+        path = self._health_file(user_id)
+        data = self._read_json(path)
+        if not isinstance(data, dict):
+            data = {}
+        data[day] = sample
+        self._write_json(path, data)
+        return sample

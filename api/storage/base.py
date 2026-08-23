@@ -71,3 +71,11 @@ class StorageBackend(ABC):
     @abstractmethod
     def delete_weight_entry(self, user_id: str, day: str) -> bool:
         """Delete a weight entry by date. Returns True if found and deleted."""
+
+    @abstractmethod
+    def get_health(self, user_id: str, day: str) -> dict | None:
+        """Get the health sample (resting/active energy) for a date, or None."""
+
+    @abstractmethod
+    def save_health(self, user_id: str, day: str, sample: dict) -> dict:
+        """Save/overwrite the health sample for a date. Returns the sample."""
